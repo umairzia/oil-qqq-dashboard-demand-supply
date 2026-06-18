@@ -2,7 +2,7 @@
 
 An interactive, single-file dashboard that visualizes how shocks to expected oil supply flow through interest-rate expectations into the price of QQQ (the Nasdaq-100 ETF) — built as a hands-on way to understand the economics behind headline-driven market moves, like the recent Iran-related oil and equity swings.
 
-**[Live demo →](#)** *(replace with your GitHub Pages link once deployed)*
+**[Live demo →](#)** (https://umairzia.github.io/oil-qqq-dashboard-demand-supply/)
 
 ## What it shows
 
