@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oil → QQQ transmission simulator</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1b2230; --line:#2a323c;
+    --ink:#e7ebf0; --ink2:#9aa4af; --ink3:#6b7480;
+    --teal:#34c9a3; --violet:#9c8cf2; --amber:#e6a93c;
+    --green:#41b884; --red:#e85d4e; --rate:#e6a93c;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+    line-height:1.55;-webkit-font-smoothing:antialiased;font-size:15px}
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 20px 60px}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  header h1{font-size:25px;font-weight:600;margin:0 0 4px;letter-spacing:-.01em}
+  header p{margin:0;color:var(--ink2);max-width:640px}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;
+    color:var(--amber);margin:0 0 10px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+  section{margin-top:18px}
+  .cardtitle{font-size:13px;font-weight:600;color:var(--ink);margin:0 0 2px}
+  .cardsub{font-size:12.5px;color:var(--ink3);margin:0 0 16px}
+
+  /* primary control */
+  .primary .state{font-family:var(--mono);font-size:13px;color:var(--amber);
+    margin-top:12px;min-height:18px}
+  .slider{width:100%;margin:6px 0 0;accent-color:var(--amber);height:24px;cursor:pointer}
+  .ticks{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink3);margin-top:2px}
+
+  /* charts */
+  .charts{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .chart-card svg{width:100%;height:auto;display:block}
+  .chart-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+  .chart-head .t{font-size:13px;font-weight:600}
+  .chart-head .v{font-family:var(--mono);font-size:14px}
+  .legend{display:flex;gap:14px;font-size:11.5px;color:var(--ink2);margin-top:8px;flex-wrap:wrap}
+  .legend i{display:inline-block;width:16px;height:0;border-top:2px solid;vertical-align:middle;margin-right:5px}
+  .transmit{text-align:center;font-family:var(--mono);font-size:11.5px;color:var(--ink2);
+    margin-top:14px;letter-spacing:.02em}
+  .transmit b{color:var(--rate);font-weight:500}
+
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .stat .lbl{font-size:12px;color:var(--ink2);margin-bottom:6px}
+  .stat .num{font-family:var(--mono);font-size:30px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  .stat .unit{font-size:13px;color:var(--ink3);margin-left:3px}
+
+  /* modifiers */
+  .mods{display:grid;grid-template-columns:1fr 1fr;gap:18px 28px}
+  .mod label{display:flex;justify-content:space-between;font-size:13px;margin-bottom:2px}
+  .mod label .mv{font-family:var(--mono);color:var(--ink2)}
+  .mod .hint{font-size:11.5px;color:var(--ink3);margin-top:3px}
+  .mod input{width:100%;accent-color:var(--violet);cursor:pointer}
+
+  /* breakdown */
+  .barrow{display:grid;grid-template-columns:128px 1fr 64px;align-items:center;gap:12px;margin:9px 0}
+  .barlabel{font-size:12.5px;color:var(--ink2)}
+  .bartrack{position:relative;height:14px;background:var(--panel2);border-radius:7px}
+  .bartrack::before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--line)}
+  .barfill{position:absolute;top:0;bottom:0;border-radius:7px;transition:width .25s ease,left .25s ease,right .25s ease}
+  .barval{font-family:var(--mono);font-size:12.5px;text-align:right;font-variant-numeric:tabular-nums}
+  .barrow.net .barlabel{color:var(--ink);font-weight:600}
+  .barrow.net .bartrack{height:18px}
+  .verdict{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);
+    font-size:13.5px;color:var(--ink);line-height:1.6}
+
+  /* reference */
+  .ref{display:grid;grid-template-columns:1fr 1fr;gap:14px 24px}
+  .ref .item{padding:13px 15px;background:var(--panel2);border-radius:11px;border:1px solid var(--line)}
+  .ref .item h4{margin:0 0 4px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
+  .ref .item p{margin:0;font-size:12.5px;color:var(--ink2)}
+  .tag{font-family:var(--mono);font-size:10px;letter-spacing:.04em;padding:2px 7px;border-radius:20px;
+    text-transform:uppercase}
+  .tag.soft{background:rgba(65,184,132,.15);color:var(--green)}
+  .tag.amp{background:rgba(232,93,78,.15);color:var(--red)}
+  .tag.both{background:rgba(156,140,242,.16);color:var(--violet)}
+  footer{margin-top:26px;font-size:11.5px;color:var(--ink3);line-height:1.6}
+
+  @media(max-width:720px){
+    .charts,.stats,.mods,.ref{grid-template-columns:1fr}
+    .stat .num{font-size:26px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">macro transmission · stylized model</p>
+    <h1>Oil&nbsp;→&nbsp;QQQ transmission simulator</h1>
+    <p>Drag the controls to see how a change in <em>expected</em> oil supply — from war-driven contraction risk to easing/expansion — flows through inflation and interest-rate expectations into the Nasdaq-100 (QQQ) market. Then layer on the other forces that move the QQQ demand curve and watch them soften or amplify the shock.</p>
+  </header>
+
+  <h2 class="sr-only">Interactive controls and live supply-demand charts</h2>
+
+  <section class="card primary">
+    <p class="cardtitle">Expected oil supply</p>
+    <p class="cardsub">The single biggest driver here. Contraction risk (right) shifts the oil supply curve left and pushes prices up; expected expansion (left) shifts it right and pulls prices down.</p>
+    <input class="slider" type="range" id="oilSupply" min="-100" max="100" value="40" aria-label="Expected oil supply, from expansion to contraction">
+    <div class="ticks"><span>◀ expansion / more output</span><span>balanced</span><span>contraction / war ▶</span></div>
+    <div class="state" id="oilState"></div>
+  </section>
+
+  <section class="charts">
+    <div class="card chart-card">
+      <div class="chart-head"><span class="t">Oil market</span><span class="v" id="oilHeadV"></span></div>
+      <svg viewBox="0 0 320 250" role="img" aria-labelledby="oilTitle oilDesc">
+        <title id="oilTitle">Oil market supply and demand</title>
+        <desc id="oilDesc">Demand is fixed; the supply curve shifts with expected supply, moving the equilibrium oil price.</desc>
+        <line x1="50" y1="210" x2="50" y2="28" stroke="#3a434e" stroke-width="1"/>
+        <line x1="50" y1="210" x2="302" y2="210" stroke="#3a434e" stroke-width="1"/>
+        <text x="44" y="34" fill="#6b7480" font-size="11" text-anchor="end" font-family="ui-monospace,monospace">P</text>
+        <text x="300" y="224" fill="#6b7480" font-size="11" font-family="ui-monospace,monospace">Q</text>
+        <line id="oilS1" stroke="#34c9a3" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.32"/>
+        <line id="oilD"  x1="62" y1="55" x2="280" y2="200" stroke="#9c8cf2" stroke-width="2"/>
+        <line id="oilS"  stroke="#34c9a3" stroke-width="2"/>
+        <line id="oilPline" stroke="#6b7480" stroke-width="1" stroke-dasharray="3 3"/>
+        <circle id="oilE0" r="3" fill="#6b7480"/>
+        <circle id="oilE"  r="3.6"/>
+        <text x="272" y="196" fill="#9c8cf2" font-size="11" font-family="var(--mono)">D</text>
+      </svg>
+      <div class="legend"><span><i style="border-color:#9c8cf2"></i>demand (fixed)</span><span><i style="border-color:#34c9a3"></i>supply (shifts)</span></div>
+    </div>
+
+    <div class="card chart-card">
+      <div class="chart-head"><span class="t">QQQ market</span><span class="v" id="qqqHeadV"></span></div>
+      <svg viewBox="0 0 320 250" role="img" aria-labelledby="qqqTitle qqqDesc">
+        <title id="qqqTitle">QQQ market supply and demand</title>
+        <desc id="qqqDesc">Share supply is roughly fixed; demand shifts with rates, earnings and sentiment, moving the QQQ price.</desc>
+        <line x1="50" y1="210" x2="50" y2="28" stroke="#3a434e" stroke-width="1"/>
+        <line x1="50" y1="210" x2="302" y2="210" stroke="#3a434e" stroke-width="1"/>
+        <text x="44" y="34" fill="#6b7480" font-size="11" text-anchor="end" font-family="ui-monospace,monospace">P</text>
+        <text x="300" y="224" fill="#6b7480" font-size="11" font-family="ui-monospace,monospace">Q</text>
+        <line id="qqqS"  x1="160" y1="210" x2="184" y2="40" stroke="#34c9a3" stroke-width="2"/>
+        <line id="qqqD1" stroke="#9c8cf2" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.32"/>
+        <line id="qqqD"  stroke="#9c8cf2" stroke-width="2"/>
+        <line id="qqqPline" stroke="#6b7480" stroke-width="1" stroke-dasharray="3 3"/>
+        <circle id="qqqE0" r="3" fill="#6b7480"/>
+        <circle id="qqqE"  r="3.6"/>
+        <text x="188" y="46" fill="#34c9a3" font-size="11" font-family="var(--mono)">S</text>
+      </svg>
+      <div class="legend"><span><i style="border-color:#34c9a3"></i>share supply (fixed)</span><span><i style="border-color:#9c8cf2"></i>demand (shifts)</span></div>
+    </div>
+  </section>
+
+  <p class="transmit">oil price ▲ &nbsp;→&nbsp; <b>inflation &amp; rate expectations ▲</b> &nbsp;→&nbsp; discount rate ▲ &nbsp;→&nbsp; QQQ demand shifts ◀</p>
+
+  <section class="stats">
+    <div class="stat"><div class="lbl">Oil price change</div><div class="num" id="statOil"></div></div>
+    <div class="stat"><div class="lbl">Implied rate pressure</div><div class="num" id="statRate"></div></div>
+    <div class="stat"><div class="lbl">QQQ price change</div><div class="num" id="statQQQ"></div></div>
+  </section>
+
+  <section class="card">
+    <p class="cardtitle">Other forces on the QQQ demand curve</p>
+    <p class="cardsub">The oil-driven rate shock is never the whole story. These four levers shift demand independently — and can blunt or magnify the move above.</p>
+    <div class="mods">
+      <div class="mod">
+        <label for="hormuz"><span>Strait of Hormuz severity</span><span class="mv" id="hormuzV"></span></label>
+        <input type="range" id="hormuz" min="0" max="100" value="35">
+        <div class="hint">How much real supply is at risk. Higher severity amplifies the oil-price spike per unit of contraction.</div>
+      </div>
+      <div class="mod">
+        <label for="fed"><span>Fed stance</span><span class="mv" id="fedV"></span></label>
+        <input type="range" id="fed" min="-100" max="100" value="0">
+        <div class="hint">Dovish (look through inflation) softens the rate channel; hawkish (hike on inflation) enhances it.</div>
+      </div>
+      <div class="mod">
+        <label for="earnings"><span>Tech / AI earnings outlook</span><span class="mv" id="earningsV"></span></label>
+        <input type="range" id="earnings" min="-100" max="100" value="0">
+        <div class="hint">A booming AI growth story shifts QQQ demand right, offsetting downside — or adding upside.</div>
+      </div>
+      <div class="mod">
+        <label for="sentiment"><span>Risk sentiment</span><span class="mv" id="sentimentV"></span></label>
+        <input type="range" id="sentiment" min="-100" max="100" value="0">
+        <div class="hint">Risk-off fear pulls demand left (amplifies the drop); risk-on flows push it back right.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <p class="cardtitle">How the move breaks down</p>
+    <p class="cardsub">Each contribution to the net QQQ change. Green offsets red (softening); red stacked on red (amplifying).</p>
+    <div class="barrow"><span class="barlabel">Oil → rate channel</span><div class="bartrack"><div class="barfill" id="bar-rate"></div></div><span class="barval" id="val-rate"></span></div>
+    <div class="barrow"><span class="barlabel">AI / earnings outlook</span><div class="bartrack"><div class="barfill" id="bar-earn"></div></div><span class="barval" id="val-earn"></span></div>
+    <div class="barrow"><span class="barlabel">Risk sentiment</span><div class="bartrack"><div class="barfill" id="bar-sent"></div></div><span class="barval" id="val-sent"></span></div>
+    <div class="barrow net"><span class="barlabel">Net QQQ move</span><div class="bartrack"><div class="barfill" id="bar-net"></div></div><span class="barval" id="val-net"></span></div>
+    <div class="verdict" id="verdict"></div>
+  </section>
+
+  <section class="card">
+    <p class="cardtitle">Reference — what else moves the demand curve</p>
+    <p class="cardsub">Beyond the four live levers, these forces routinely soften or amplify an oil-driven repricing of QQQ.</p>
+    <div class="ref">
+      <div class="item"><h4>10-year Treasury yield <span class="tag both">both</span></h4><p>The actual discount rate. Rising yields are the direct mechanism that knocks value off long-dated tech cash flows; falling yields lift them.</p></div>
+      <div class="item"><h4>Fed policy &amp; guidance <span class="tag both">both</span></h4><p>Whether the central bank "looks through" an oil-driven inflation blip or tightens against it decides how much of the shock reaches equities.</p></div>
+      <div class="item"><h4>Duration of holdings <span class="tag amp">amplifies</span></h4><p>QQQ's earnings sit far in the future, so it is high-duration and reacts more to any rate change than shorter-duration value indices like the Dow.</p></div>
+      <div class="item"><h4>AI / earnings momentum <span class="tag soft">softens</span></h4><p>A strong secular growth story can overwhelm a rate headwind — robust guidance has repeatedly let tech climb through geopolitical noise.</p></div>
+      <div class="item"><h4>Risk sentiment &amp; VIX <span class="tag amp">amplifies</span></h4><p>On escalation days, safe-haven flight out of equities adds a second leftward demand shift on top of the rate effect.</p></div>
+      <div class="item"><h4>US dollar &amp; safe havens <span class="tag both">both</span></h4><p>A stronger dollar and bid for Treasuries/gold can pull capital out of equities, while also signaling the flight that pressures multiples.</p></div>
+      <div class="item"><h4>Liquidity, buybacks, flows <span class="tag soft">softens</span></h4><p>Corporate buybacks and passive inflows are steady demand that cushions selloffs; thin liquidity does the opposite.</p></div>
+      <div class="item"><h4>Index reconstitution <span class="tag both">both</span></h4><p>Quarterly Nasdaq-100 reshuffles swap constituents in and out, shifting QQQ's composition and rate-sensitivity independent of any macro news.</p></div>
+    </div>
+  </section>
+
+  <footer>
+    This is a deliberately simplified teaching model with stylized coefficients — it illustrates direction and relative magnitude, not a forecast. Real markets blend many overlapping shifts at once, and price moves are noisy. Nothing here is investment advice.
+  </footer>
+</div>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id);};
+  var OIL={Dx1:62,Dy1:55,Dx2:280,Dy2:200,sdir:{x:1,y:-0.78},rect:{x0:51,x1:300,y0:30,y1:209}};
+  var QQQ={Sx1:160,Sy1:210,Sx2:184,Sy2:40,ddir:{x:1,y:0.72},rect:{x0:51,x1:300,y0:30,y1:209}};
+  var OIL_MAX=43, QQQ_MAX=15;
+
+  function lerp(a,b,t){return a+(b-a)*t;}
+  // clip a ray E + t*dir to a rect, return the two endpoints
+  function segThrough(E,dir,rect){
+    var tmin=-1e9,tmax=1e9;
+    function ax(e,d,lo,hi){
+      if(Math.abs(d)<1e-9){return (e<lo||e>hi)?null:true;}
+      var t1=(lo-e)/d,t2=(hi-e)/d,a=Math.min(t1,t2),b=Math.max(t1,t2);
+      if(a>tmin)tmin=a; if(b<tmax)tmax=b; return true;
+    }
+    if(ax(E.x,dir.x,rect.x0,rect.x1)===null)return null;
+    if(ax(E.y,dir.y,rect.y0,rect.y1)===null)return null;
+    return {a:{x:E.x+tmin*dir.x,y:E.y+tmin*dir.y},b:{x:E.x+tmax*dir.x,y:E.y+tmax*dir.y}};
+  }
+  function setLine(id,a,b){var e=$(id);e.setAttribute('x1',a.x.toFixed(1));e.setAttribute('y1',a.y.toFixed(1));e.setAttribute('x2',b.x.toFixed(1));e.setAttribute('y2',b.y.toFixed(1));}
+  function setDot(id,p,color){var e=$(id);e.setAttribute('cx',p.x.toFixed(1));e.setAttribute('cy',p.y.toFixed(1));if(color)e.setAttribute('fill',color);}
+  function fmt(v,dp){return (v>=0?'+':'')+v.toFixed(dp);}
+
+  function setBar(fillId,valId,v,scale){
+    var f=$(fillId),lab=$(valId);
+    var pct=Math.max(-1,Math.min(1,v/scale));
+    var w=Math.abs(pct)*50;
+    if(v>=0){f.style.left='50%';f.style.right='auto';f.style.background='var(--green)';}
+    else{f.style.right='50%';f.style.left='auto';f.style.background='var(--red)';}
+    f.style.width=w+'%';
+    lab.textContent=fmt(v,1)+'%';
+    lab.style.color=v>=0?'var(--green)':'var(--red)';
+  }
+
+  function render(){
+    var oilSupply=+$('oilSupply').value;
+    var hormuz=+$('hormuz').value;
+    var fed=+$('fed').value;
+    var earnings=+$('earnings').value;
+    var sentiment=+$('sentiment').value;
+
+    // ---- model ----
+    var hormuzAmp=0.6+0.8*(hormuz/100);            // 0.6 .. 1.4
+    var oilPct=(oilSupply/100)*30;
+    if(oilSupply>0) oilPct*=hormuzAmp;             // contraction amplified by severity
+    var fedAmp=1+(fed/100)*0.8;                    // 0.2 .. 1.8
+    var rateBps=oilPct*3*fedAmp;                   // expected rate-path pressure
+    var rateEffect=-(rateBps)*0.032;              // QQQ % from rate channel (incl. duration)
+    var earnEffect=(earnings/100)*6;
+    var sentEffect=(sentiment/100)*4;
+    var netQQQ=rateEffect+earnEffect+sentEffect;
+
+    // ---- oil chart (equilibrium slides along fixed demand) ----
+    var fOil=0.5-0.42*(oilPct/OIL_MAX); fOil=Math.max(0.08,Math.min(0.92,fOil));
+    var E={x:lerp(OIL.Dx1,OIL.Dx2,fOil),y:lerp(OIL.Dy1,OIL.Dy2,fOil)};
+    var E0={x:lerp(OIL.Dx1,OIL.Dx2,0.5),y:lerp(OIL.Dy1,OIL.Dy2,0.5)};
+    var s1=segThrough(E0,OIL.sdir,OIL.rect); if(s1)setLine('oilS1',s1.a,s1.b);
+    var s=segThrough(E,OIL.sdir,OIL.rect); if(s)setLine('oilS',s.a,s.b);
+    setLine('oilPline',{x:51,y:E.y},{x:E.x,y:E.y});
+    setDot('oilE0',E0);
+    setDot('oilE',E, oilPct>=0?'var(--amber)':'var(--teal)');
+
+    // ---- qqq chart (equilibrium slides along fixed steep supply) ----
+    var fQ=0.5+0.42*(netQQQ/QQQ_MAX); fQ=Math.max(0.08,Math.min(0.92,fQ));
+    var Eq={x:lerp(QQQ.Sx1,QQQ.Sx2,fQ),y:lerp(QQQ.Sy1,QQQ.Sy2,fQ)};
+    var Eq0={x:lerp(QQQ.Sx1,QQQ.Sx2,0.5),y:lerp(QQQ.Sy1,QQQ.Sy2,0.5)};
+    var d1=segThrough(Eq0,QQQ.ddir,QQQ.rect); if(d1)setLine('qqqD1',d1.a,d1.b);
+    var d=segThrough(Eq,QQQ.ddir,QQQ.rect); if(d)setLine('qqqD',d.a,d.b);
+    setLine('qqqPline',{x:51,y:Eq.y},{x:Eq.x,y:Eq.y});
+    setDot('qqqE0',Eq0);
+    setDot('qqqE',Eq, netQQQ>=0?'var(--green)':'var(--red)');
+
+    // ---- headline + stats ----
+    $('oilHeadV').textContent=fmt(oilPct,1)+'%';
+    $('oilHeadV').style.color=oilPct>=0?'var(--amber)':'var(--teal)';
+    $('qqqHeadV').textContent=fmt(netQQQ,1)+'%';
+    $('qqqHeadV').style.color=netQQQ>=0?'var(--green)':'var(--red)';
+
+    var sO=$('statOil'); sO.innerHTML=fmt(oilPct,1)+'<span class="unit">%</span>';
+    sO.style.color=oilPct>=0?'var(--amber)':'var(--teal)';
+    var sR=$('statRate'); sR.innerHTML=fmt(rateBps,0)+'<span class="unit">bps</span>';
+    sR.style.color=rateBps>=0?'var(--red)':'var(--green)';
+    var sQ=$('statQQQ'); sQ.innerHTML=fmt(netQQQ,1)+'<span class="unit">%</span>';
+    sQ.style.color=netQQQ>=0?'var(--green)':'var(--red)';
+
+    // ---- modifier value labels ----
+    $('hormuzV').textContent=hormuz+'%';
+    $('fedV').textContent=fed===0?'neutral':(fed>0?'hawkish +'+fed:'dovish '+fed);
+    $('earningsV').textContent=earnings===0?'steady':(earnings>0?'+'+earnings:''+earnings);
+    $('sentimentV').textContent=sentiment===0?'neutral':(sentiment>0?'risk-on +'+sentiment:'risk-off '+sentiment);
+
+    // ---- primary state ----
+    var st;
+    if(oilSupply>33) st='Supply contraction — escalation risk pricing in';
+    else if(oilSupply>10) st='Mild contraction risk';
+    else if(oilSupply>=-10) st='Balanced supply expectations';
+    else if(oilSupply>=-33) st='Mild expansion in expected supply';
+    else st='Supply expansion — de-escalation / more output';
+    $('oilState').textContent=st;
+
+    // ---- breakdown bars ----
+    setBar('bar-rate','val-rate',rateEffect,8);
+    setBar('bar-earn','val-earn',earnEffect,8);
+    setBar('bar-sent','val-sent',sentEffect,8);
+    setBar('bar-net','val-net',netQQQ,8);
+
+    // ---- verdict ----
+    var offset=earnEffect+sentEffect;
+    var lead='Net QQQ move of '+fmt(netQQQ,1)+'%. ';
+    var body='The oil-driven rate channel contributes '+fmt(rateEffect,1)+'%';
+    if(earnings!==0) body+=', AI/earnings '+fmt(earnEffect,1)+'%';
+    if(sentiment!==0) body+=', sentiment '+fmt(sentEffect,1)+'%';
+    body+='. ';
+    var note;
+    if(Math.abs(rateEffect)<0.05 && Math.abs(offset)<0.05) note='Markets are calm — no meaningful shift in either direction.';
+    else if(rateEffect<0 && offset>0.1) note='Other forces are softening the oil shock'+(offset>=-rateEffect?' — fully absorbing it':'')+'.';
+    else if(rateEffect<0 && offset<-0.1) note='Other forces are amplifying the oil shock — the drop is bigger than rates alone.';
+    else if(rateEffect>0 && offset<-0.1) note='Easing oil supply lifts QQQ, but other forces are working against it.';
+    else if(rateEffect>0) note='Easing supply and supportive factors are pushing QQQ higher together.';
+    else note='Rate pressure dominates with little offset.';
+    $('verdict').innerHTML='<strong>'+lead+'</strong>'+body+note;
+  }
+
+  ['oilSupply','hormuz','fed','earnings','sentiment'].forEach(function(id){
+    $(id).addEventListener('input',render);
+  });
+  render();
+})();
+</script>
+</body>
+</html>
